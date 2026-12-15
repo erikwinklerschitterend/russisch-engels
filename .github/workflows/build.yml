@@ -1,0 +1,36 @@
+name: Stemopnames maken
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: bouwen
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  audio:
+    name: Stemopnames en foto's maken
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q edge-tts numpy pillow
+      - name: Foto's ophalen (Wikimedia Commons)
+        continue-on-error: true
+        run: python tools/get_photos.py
+      - run: python tools/gen_audio.py
+      - run: python tools/gen_stories.py
+      - name: Opnames bewaren in de repository
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add -A www/audio
+          git diff --cached --quiet || (git commit -q -m "Stemopnames bijgewerkt [skip actions]" && git pull -q --rebase && git push -q)

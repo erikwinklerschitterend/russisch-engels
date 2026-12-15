@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<script>
+/* Alleen iPhone/iPad tekenen tot onder de statusbalk (viewport-fit=cover). Op Android loopt de pagina dan onder de
+   navigatiebalk door en verdwijnt de Verder-knop erachter; zonder "cover" blijft alles boven die balk. */
+(function(){var i=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+if(i){var m=document.querySelector('meta[name="viewport"]');m.setAttribute("content",m.getAttribute("content")+", viewport-fit=cover")}})();
+</script>
+<script>
+/* Vangnet Android: tekent de pagina tóch tot onder de navigatiebalk, geef dan extra ruimte onder (zie html.e2e in style.css) */
+(function(){if(!/Android/i.test(navigator.userAgent))return;function c(){var h=window.visualViewport?visualViewport.height:innerHeight;
+document.documentElement.classList.toggle("e2e",screen.height>screen.width&&h>=screen.height-8)}c();addEventListener("resize",c);})();
+</script>
+<meta name="theme-color" content="#1f4fbf">
+<title>Русский–English Erik</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="English Erik">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="content.js"></script>
+<script src="facts.js"></script>
+<script src="stories.js"></script>
+<script src="woorden.js"></script>
+<script src="audio/stories.js"></script>
+<script src="audio/index.js"></script>
+<script src="audio/foto/fotos.js"></script>
+<script src="recept.js"></script>
+<script src="install.js"></script>
+<script src="luister.js"></script>
+<script src="extra.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
