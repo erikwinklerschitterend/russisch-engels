@@ -20,13 +20,6 @@
 "src": "https://commons.wikimedia.org/wiki/File:Vegan_apple_crumble_(8293111737).jpg",
 "spec": "en:Crumble"
 },
-"pancakes": {
-"f": "foto/pancakes.webp",
-"by": "Pieter Bruegel the Elder",
-"lic": "Public domain",
-"src": "https://commons.wikimedia.org/wiki/File:Pieter_Bruegel_the_Elder-_The_Fight_between_Carnival_and_Lent_detail_3.jpg",
-"spec": "en:Shrove Tuesday"
-},
 "fishchips": {
 "f": "foto/fishchips.webp",
 "by": "Matthias Meckel",
@@ -139,13 +132,6 @@
 "src": "https://commons.wikimedia.org/wiki/File:Restaurante_The_Swan,_Londres,_Inglaterra,_2014-08-11,_DD_113.jpg",
 "spec": "en:Shakespeare's Globe"
 },
-"v46": {
-"f": "foto/v46.webp",
-"by": "John Kosh / Iain Macmillan",
-"lic": "Public domain",
-"src": "https://commons.wikimedia.org/wiki/File:The_Beatles_Abbey_Road_album_cover.jpg",
-"spec": "en:Abbey Road"
-},
 "v47": {
 "f": "foto/v47.webp",
 "by": "Diliff",
@@ -166,5 +152,19 @@
 "lic": "CC BY-SA 2.5",
 "src": "https://commons.wikimedia.org/wiki/File:London_110.jpg",
 "spec": "en:Notting Hill"
+},
+"pancakes": {
+"f": "foto/pancakes.webp",
+"by": "David Monniaux",
+"lic": "CC BY-SA 3.0",
+"src": "https://commons.wikimedia.org/wiki/File:Crepes_dsc07085.jpg",
+"spec": "en:Crêpe"
+},
+"v46": {
+"f": "foto/v46.webp",
+"by": "Diliff",
+"lic": "CC BY-SA 3.0",
+"src": "https://commons.wikimedia.org/wiki/File:Royal_Albert_Hall,_London_-_Nov_2012.jpg",
+"spec": "en:Royal Albert Hall"
 }
 }
