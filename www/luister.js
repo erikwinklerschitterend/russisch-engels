@@ -11,11 +11,98 @@
   // iPhone met Chrome/Firefox/Edge i.p.v. Safari: daar toont de browser bij elke microfoonstart een melding
   const IOS_ANDERE_BROWSER = IOS && /CriOS|FxiOS|EdgiOS|OPiOS/i.test(navigator.userAgent);
 
+  // ---- iPhone/iPad: zelf opnemen en de gratis spraakherkenning op onze eigen server (Cloudflare) laten luisteren ----
+  // Waarom: sinds iOS 27 raakt de spraakherkenning van Safari én Chrome na één keer "doof": de microfoon gaat aan,
+  // maar er komt niets meer binnen, ook niet na opnieuw laden (WebKit-bug 321436). Opnemen zelf werkt wel gewoon.
+  // Lukt de server niet (geen internet, gratis daglimiet op), dan valt de app terug op de browserherkenning.
+  let wolkOk = IOS && !plug() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && window.fetch);
+  let opname = null, actx = null;
+  // geluidsmeter om te horen wanneer je klaar bent met praten; moet op de iPhone met een tik "ontgrendeld" worden
+  const ontgrendel = () => {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!actx) actx = new AC();
+      if (actx.state !== "running") actx.resume().catch(() => {});
+    } catch (e) {}
+  };
+  if (wolkOk) ["touchend", "click"].forEach((t) => document.addEventListener(t, ontgrendel, { capture: true, passive: true }));
+
+  function neemOp() {
+    return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((stream) => new Promise((res, rej) => {
+      const chunks = []; let rec;
+      const sluit = () => stream.getTracks().forEach((t) => { try { t.stop(); } catch (e) {} });
+      try { rec = new MediaRecorder(stream); } catch (e) { sluit(); return rej(e); }
+      const t0 = Date.now(); let meter = 0, bron = null, praat = false, laatst = 0, vloer = 1;
+      const einde = () => { if (rec.state !== "inactive") { try { rec.stop(); } catch (e) {} } };
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        clearInterval(meter); try { bron && bron.disconnect(); } catch (e) {} sluit(); opname = null;
+        res({ blob: new Blob(chunks, { type: rec.mimeType || "audio/mp4" }), duur: Date.now() - t0 });
+      };
+      rec.onerror = (e) => { clearInterval(meter); sluit(); opname = null; rej((e && e.error) || new Error("opname")); };
+      opname = { stop: einde };
+      rec.start();
+      // vanzelf stoppen: ±0,9 s stilte nadat je iets zei, of na 6 s als er niets kwam (de stopknop werkt ook)
+      try {
+        if (actx && actx.state === "running") {
+          bron = actx.createMediaStreamSource(stream);
+          const an = actx.createAnalyser(); an.fftSize = 1024; bron.connect(an);
+          const buf = new Float32Array(an.fftSize);
+          meter = setInterval(() => {
+            an.getFloatTimeDomainData(buf);
+            let som = 0; for (let i = 0; i < buf.length; i++) som += buf[i] * buf[i];
+            const rms = Math.sqrt(som / buf.length), nu = Date.now();
+            if (nu - t0 < 350) { vloer = Math.min(vloer, rms); return; }
+            if (rms > Math.max(0.015, vloer * 4)) { praat = true; laatst = nu; }
+            if (praat && nu - laatst > 900) einde();
+            else if (!praat && nu - t0 > 6000) einde();
+          }, 60);
+        }
+      } catch (e) {}
+      setTimeout(einde, 7500);
+    }));
+  }
+  // opname omzetten naar een klein WAV-bestand (16 kHz mono), dat de server altijd kan lezen
+  async function naarWav(blob) {
+    const data = await blob.arrayBuffer();
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const c = new OAC(1, 1, 44100);
+    const ab = await new Promise((res, rej) => { const p = c.decodeAudioData(data, res, rej); if (p && p.then) p.then(res, rej); });
+    const kan0 = ab.getChannelData(0), stap = ab.sampleRate / 16000;
+    const n = Math.min(Math.floor(kan0.length / stap), 16000 * 10);
+    const pcm = new Int16Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(i * stap), b = Math.max(a + 1, Math.floor((i + 1) * stap)); let s = 0;
+      for (let j = a; j < b && j < kan0.length; j++) s += kan0[j];
+      const v = Math.max(-1, Math.min(1, s / (b - a))); pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+    }
+    const h = new DataView(new ArrayBuffer(44)), w = (o, t) => { for (let i = 0; i < t.length; i++) h.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, "RIFF"); h.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt "); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+    h.setUint32(24, 16000, true); h.setUint32(28, 32000, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); w(36, "data"); h.setUint32(40, n * 2, true);
+    return new Blob([h.buffer, pcm.buffer], { type: "audio/wav" });
+  }
+  async function viaWolk(lang) {
+    let o;
+    try { o = await neemOp(); }
+    catch (e) { const n = (e && e.name) || ""; fout = /NotAllowed|Security/i.test(n) ? "geen toestemming" : "opname: " + (n || e); throw Object.assign(new Error(fout), { microfoon: true }); }
+    if (o.duur < 500 || !o.blob.size) { fout = "te kort"; return []; }
+    const wav = await naarWav(o.blob);
+    const ctl = window.AbortController ? new AbortController() : null, tm = setTimeout(() => ctl && ctl.abort(), 15000);
+    let r;
+    try { r = await fetch("/api/spraak?taal=" + encodeURIComponent(String(lang).slice(0, 2)), { method: "POST", body: wav, headers: { "Content-Type": "audio/wav" }, signal: ctl ? ctl.signal : undefined }); }
+    finally { clearTimeout(tm); }
+    if (!r.ok) throw new Error("server " + r.status);
+    const j = await r.json().catch(() => ({}));
+    const t = String(j.tekst || "").trim();
+    if (!t) fout = "geen spraak";
+    return t ? [t] : [];
+  }
+
   async function kan() {
     if (kanCache !== null) return kanCache;
     const p = plug();
     if (p) { try { kanCache = !!(await p.available()).available; } catch (e) { kanCache = false; } }
-    else kanCache = !!WebSR;
+    else kanCache = !!WebSR || wolkOk;
     return kanCache;
   }
 
@@ -29,7 +116,16 @@
       try { const r = await p.start({ language: lang, maxResults: 5, partialResults: false, popup: false }); const m = (r && r.matches) || []; if (!m.length) fout = "app: leeg"; return m; }
       catch (e) { const m = String((e && e.message) || e); fout = "app: " + m.slice(0, 40); if (/match|speech|7|No match/i.test(m)) return []; throw e; }
     }
-    if (!WebSR) { fout = "niet ondersteund"; throw new Error("not-supported"); }
+    if (wolkOk) {
+      ontgrendel();
+      await new Promise((w) => setTimeout(w, 300)); // voorbeeldgeluid eerst helemaal stil
+      try { return await viaWolk(lang); }
+      catch (e) {
+        if (e && e.microfoon) throw e; // geen toestemming voor de microfoon: browserherkenning helpt dan ook niet
+        wolkOk = false; fout = "server: " + String((e && e.message) || e).slice(0, 30); // vanaf nu de browserherkenning
+      }
+    }
+    if (!WebSR) { fout = fout || "niet ondersteund"; throw new Error("not-supported"); }
     const poging = () => new Promise((res, rej) => {
       const r = new WebSR(); actief = r;
       r.lang = lang; r.maxAlternatives = 5; r.interimResults = true; r.continuous = false;
@@ -62,7 +158,7 @@
   }
   // korte uitleg waarom er niets gehoord werd (helpt bij het opsporen van problemen)
   function uitleg() { return fout ? " (" + fout + ")" : ""; }
-  function stop() { const p = plug(); if (p) { p.stop().catch(() => {}); } else if (actief) { try { actief.stop(); } catch (e) {} } }
+  function stop() { const p = plug(); if (p) { p.stop().catch(() => {}); } else if (opname) { opname.stop(); } else if (actief) { try { actief.stop(); } catch (e) {} } }
 
   // ---- vergelijken ----
   const GETAL = {

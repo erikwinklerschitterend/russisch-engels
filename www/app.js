@@ -585,7 +585,7 @@
       if (!luister) return neemOp();
       if (bezig) { Luister.stop(); return; }
       bezig = true; gh.textContent = "";
-      const wacht = new Promise((res) => setTimeout(() => res(null), 12000));
+      const wacht = new Promise((res) => setTimeout(() => res(null), 20000));
       const uit = await Promise.race([luisterRonde(btn, rs, it.en), wacht]);
       bezig = false;
       if (!btn.isConnected) return;
